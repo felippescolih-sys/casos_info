@@ -9,8 +9,8 @@ central, e avisa o responsável por WhatsApp (WAHA, sessão colih). O número de
 Níveis:
   🔴 urgente  - chamada de fora aceita pela central; tentativa de senha na conta do ATA;
                 ATA conectado de endereço fora do Brasil. Avisa na hora (pausa de 30 min por tipo).
-  🟡 ataque   - >= LIMITE_HORA tentativas na última hora ou IP bloqueado pelo fail2ban.
-                No máximo 1 aviso a cada 3 h.
+  🟡 ataque   - >= LIMITE_HORA tentativas na última hora (só ataque grande; bloqueios do
+                fail2ban sozinhos vão para o resumo). No máximo 1 aviso a cada 3 h.
   🟠 fora     - ATA sem responder ou PKNET sem registro em 2 checagens seguidas (~10 min);
                 avisa também quando volta.
   🟢 resumo   - todo dia às 8h (Brasília), últimas 24 h.
@@ -47,7 +47,7 @@ CDR = "/var/log/asterisk/cdr-csv/Master.csv"
 ESTADO = "/var/lib/asterisk/vigia_estado.json"
 TRAVA = "/run/vigia_asterisk.lock"
 
-LIMITE_HORA = 30
+LIMITE_HORA = 100  # 01/12/2026: era 30; o ataque de 29-30/11 teve ~33/h no total
 PAUSA_ATAQUE = 3 * 3600
 PAUSA_URGENTE = 30 * 60
 HORA_RESUMO = 8
@@ -318,7 +318,8 @@ def aviso_ataque(e, avisos):
     limite = agora() - 3600
     e["recentes"] = [r for r in e["recentes"] if r[0] >= limite]
     n = len(e["recentes"])
-    if n < LIMITE_HORA and not e["bans_pendentes"]:
+    e["bans_pendentes"] = e["bans_pendentes"][-20:]  # bloqueios só entram no aviso de ataque grande
+    if n < LIMITE_HORA:
         return
     if agora() - e["ultimo"].get("ataque", 0) < PAUSA_ATAQUE:
         return
