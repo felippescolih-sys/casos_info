@@ -67,6 +67,17 @@ function defaults(c: CasoRow | null | undefined): FV {
 
 const nil = (s: unknown) => (typeof s === 'string' && s.trim() ? s.trim() : null);
 
+const MSG_NOME_PACIENTE = 'Preencha o nome do paciente (se ainda não souber, escreva “a confirmar”).';
+
+/** Mensagem que diz o que fazer; os erros de rede do navegador vêm em inglês. */
+function mensagemErro(e: unknown): string {
+  const msg = (e as Error)?.message ?? '';
+  if (/failed to fetch|network|load failed/i.test(msg)) {
+    return 'Não foi possível falar com o servidor. Confira a internet do aparelho e toque em salvar de novo.';
+  }
+  return msg || 'Não foi possível salvar. Tente de novo; se continuar, avise a administração.';
+}
+
 function toPayload(v: FV) {
   const out: Record<string, unknown> = {};
   for (const f of TEXT_FIELDS) {
@@ -176,6 +187,7 @@ export function CasoFormPage({ mode }: { mode: 'novo' | 'editar' }) {
   return (
     <form
       onSubmit={handleSubmit((v) => mutation.mutate(v))}
+      noValidate
       className="mx-auto max-w-4xl space-y-4 pb-10"
     >
       <button
@@ -186,7 +198,7 @@ export function CasoFormPage({ mode }: { mode: 'novo' | 'editar' }) {
         ← Voltar
       </button>
 
-      {mutation.error && <Alert tone="error">{(mutation.error as Error).message}</Alert>}
+      {mutation.error && <Alert tone="error">{mensagemErro(mutation.error)}</Alert>}
 
       <Sheet>
         <SheetTitle>Planilha de Emergência Médica</SheetTitle>
@@ -220,7 +232,14 @@ export function CasoFormPage({ mode }: { mode: 'novo' | 'editar' }) {
         <Band tone="green">Informações sobre o paciente e o hospital</Band>
         <Row cols={2}>
           <Cell label="Nome do paciente">
-            <FInput {...register('paciente_nome', { required: true })} />
+            <FInput
+              {...register('paciente_nome', {
+                validate: (v) => (nil(v) ? true : MSG_NOME_PACIENTE),
+              })}
+            />
+            {formState.errors.paciente_nome && (
+              <p className="mt-1 text-xs text-red-600">{formState.errors.paciente_nome.message}</p>
+            )}
           </Cell>
           <Cell label="Sexo">
             <FSelect {...t('sexo')}>
@@ -548,7 +567,6 @@ export function CasoFormPage({ mode }: { mode: 'novo' | 'editar' }) {
               {...register('area_especialidade', {
                 required: mode === 'novo' ? 'Escolha a especialidade do caso.' : false,
               })}
-              required={mode === 'novo'}
             >
               <option value="">—</option>
               {AREAS_ESPECIALIDADE.map((a) => (
@@ -661,6 +679,22 @@ export function CasoFormPage({ mode }: { mode: 'novo' | 'editar' }) {
         OBSERVAÇÃO: foi mencionada uma possível <strong>ação judicial</strong>? Nesse caso, contate
         imediatamente o Departamento de Informações sobre Hospitais.
       </p>
+
+      {/* No celular o topo do formulário fica fora da tela: repete aqui, perto do botão, o que
+          impediu de salvar (campo obrigatório vazio ou erro ao gravar). */}
+      {(formState.errors.paciente_nome || formState.errors.area_especialidade) && (
+        <Alert tone="error">
+          Falta preencher:{' '}
+          {[
+            formState.errors.paciente_nome && 'nome do paciente',
+            formState.errors.area_especialidade && 'especialidade (grupo do caso)',
+          ]
+            .filter(Boolean)
+            .join(' e ')}
+          . O campo está marcado em vermelho no formulário.
+        </Alert>
+      )}
+      {mutation.error && <Alert tone="error">{mensagemErro(mutation.error)}</Alert>}
 
       <div className="flex gap-2">
         <Button
