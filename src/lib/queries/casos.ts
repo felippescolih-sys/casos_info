@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase';
+import { padraoSemAcento } from '@/lib/busca';
 import type {
   AreaEspecialidade,
   CasoAnexoRow,
@@ -19,6 +20,9 @@ export interface CasosFilter {
   /** só casos com transferência pendente para o usuário atual */
   pendentesParaMim?: boolean;
   search?: string;
+  /** parte do nome do responsável; usa o nome gravado no caso, que existe também nos casos
+   *  antigos de quem não é mais membro */
+  responsavelNome?: string;
 }
 
 export interface CasosPage {
@@ -62,6 +66,9 @@ export async function listCasos(
       `paciente_nome.ilike.${like},id_caso.ilike.${like},hospital_nome.ilike.${like},congregacao.ilike.${like}`,
     );
   }
+
+  const nomeResp = filter.responsavelNome?.trim();
+  if (nomeResp) q = q.filter('responsavel_nome', 'imatch', padraoSemAcento(nomeResp));
 
   const from = page * PAGE_SIZE;
   q = q.range(from, from + PAGE_SIZE - 1);

@@ -21,6 +21,7 @@ export function CasosListPage() {
     responsavel: 'meus',
     areaEspecialidade: 'todas',
     search: '',
+    responsavelNome: '',
   });
   const [page, setPage] = useState(0);
 
@@ -66,11 +67,24 @@ export function CasosListPage() {
         Só transferências pendentes para mim
       </label>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_9rem_11rem_11rem]">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_13rem_9rem_11rem_11rem]">
         <Input
           placeholder="Buscar por paciente, código, hospital ou congregação"
           value={filter.search ?? ''}
           onChange={(e) => patch({ search: e.target.value })}
+        />
+        <Input
+          placeholder="Nome do responsável"
+          value={filter.responsavelNome ?? ''}
+          // Buscar o responsável dentro de "Meus casos" não faz sentido: passa para todos.
+          onChange={(e) =>
+            patch({
+              responsavelNome: e.target.value,
+              ...(e.target.value.trim() && filter.responsavel === 'meus'
+                ? { responsavel: 'todos' }
+                : {}),
+            })
+          }
         />
         <Select
           value={filter.status}
